@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>音乐播放软件喜爱程度调查问卷</title>
+  <style>
+    :root {
+      --bg1: #040711;
+      --bg2: #0a1230;
+      --card: rgba(255,255,255,0.08);
+      --card2: rgba(255,255,255,0.12);
+      --line: rgba(255,255,255,0.14);
+      --text: #f8fafc;
+      --muted: rgba(248,250,252,0.70);
+      --a1: #8b5cf6;
+      --a2: #06b6d4;
+      --a3: #ff4d6d;
+      --a4: #ffd166;
+      --good: #22c55e;
+      --shadow: 0 22px 60px rgba(0,0,0,0.42);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    }
+
+    html, body {
+      width: 100%;
+      min-height: 100%;
+      overflow-x: hidden;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 20% 10%, rgba(139,92,246,0.23), transparent 28%),
+        radial-gradient(circle at 80% 18%, rgba(6,182,212,0.18), transparent 25%),
+        radial-gradient(circle at 50% 85%, rgba(255,77,109,0.12), transparent 28%),
+        linear-gradient(160deg, var(--bg1), var(--bg2));
+    }
+
+    body {
+      position: relative;
+      overflow: hidden;
+    }
+
+    #particleCanvas, #waveCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    #waveCanvas {
+      opacity: 0.9;
+      mix-blend-mode: screen;
+    }
+
+    .noise {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 1;
+      opacity: 0.06;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
+    }
+
+    .container {
+      position: relative;
+      z-index: 2;
+      max-width: 920px;
+      margin: 0 auto;
+      padding: 16px 14px 28px;
+    }
+
+    .hero {
+      position: relative;
+      padding: 22px 18px;
+      border-radius: 28px;
+      border: 1px solid var(--line);
+      background: linear-gradient(180deg, rgba(255,255,255,0.12), rgba(255,255,255,0.06));
+      backdrop-filter: blur(18px);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      animation: enter 0.8s ease both;
+    }
+
+    .hero::before {
+      content: "";
+      position: absolute;
+      inset: -40% -20%;
+      background: linear-gradient(115deg, transparent 35%, rgba(255,255,255,0.18) 50%, transparent 65%);
+      animation: scan 5.8s linear infinite;
+    }
+
+    @keyframes scan {
+      0% { transform: translateX(-60%) rotate(10deg); }
+      100% { transform: translateX(60%) rotate(10deg); }
+    }
+
+    @keyframes enter {
+      from { opacity: 0; transform: translateY(18px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.45); opacity: 0.65; }
+    }
+
+    @keyframes sweep {
+      from { left: -30%; }
+      to { left: 120%; }
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.10);
+      border: 1px solid rgba(255,255,255,0.12);
+      font-size: 12px;
+      margin-bottom: 12px;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--a4);
+      box-shadow: 0 0 14px rgba(255,209,102,0.95);
+      animation: pulse 1.5s infinite;
+    }
+
+    .hero h1 {
+      font-size: 28px;
+      line-height: 1.22;
+      margin-bottom: 10px;
+      text-shadow: 0 0 20px rgba(139,92,246,0.20);
+    }
+
+    .hero p {
+      font-size: 14px;
+      line-height: 1.86;
+      color: var(--muted);
+    }
+
+    .section {
+      margin-top: 14px;
+      padding: 16px;
+      border-radius: 24px;
+      border: 1px solid var(--line);
+      background: linear-gradient(180deg, rgba(255,255,255,0.09), rgba(255,255,255,0.05));
+      backdrop-filter: blur(16px);
+      box-shadow: 0 14px 34px rgba(0,0,0,0.22);
+      animation: enter 0.8s ease both;
+    }
+
+    .section:nth-child(2) { animation-delay: 0.06s; }
+    .section:nth-child(3) { animation-delay: 0.12s; }
+    .section:nth-child(4) { animation-delay: 0.18s; }
+
+    .section-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 18px;
+      font-weight: 900;
+      margin-bottom: 14px;
+    }
+
+    .section-title .bar {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: linear-gradient(45deg, var(--a3), var(--a2));
+      box-shadow: 0 0 16px rgba(255,77,109,0.45);
+    }
+
+    .brands {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .brand {
+      position: relative;
+      overflow: hidden;
+      border-radius: 18px;
+      border: 1px solid rgba(255,255,255,0.10);
+      background: rgba(255,255,255,0.06);
+      transform: translateZ(0);
+      transition: 0.25s ease;
+    }
+
+    .brand:active {
+      transform: scale(0.98);
+    }
+
+    .brand img {
+      width: 100%;
+      height: 116px;
+      object-fit: cover;
+      display: block;
+      filter: saturate(1.1) contrast(1.05);
+    }
+
+    .brand .name {
+      padding: 10px 8px 12px;
+      font-size: 14px;
+      font-weight: 800;
+      text-align: center;
+    }
+
+    .brand .glow {
+      position: absolute;
+      inset: auto -20% -50% -20%;
+      height: 80px;
+      background: radial-gradient(circle, rgba(255,255,255,0.22), transparent 65%);
+      opacity: 0;
+      transition: 0.3s ease;
+    }
+
+    .brand:hover .glow,
+    .brand:active .glow {
+      opacity: 1;
+    }
+
+    /* 音视频模块样式 */
+    .media-box {
+      border-radius: 20px;
+      border: 1px solid rgba(255,255,255,0.10);
+      background: rgba(255,255,255,0.06);
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .media-box video,
+    .media-box audio {
+      width: 100%;
+      border-radius: 12px;
+    }
+    .media-desc {
+      font-size: 14px;
+      color: var(--muted);
+      margin: 8px 0;
+    }
+
+    .vote-card, .question-block {
+      border-radius: 20px;
+      border: 1px solid rgba(255,255,255,0.10);
+      background: rgba(255,255,255,0.06);
+    }
+
+    .vote-card {
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+
+    .vote-item {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      padding: 12px 0;
+      border-bottom: 1px dashed rgba(255,255,255,0.10);
+    }
+
+    .vote-item:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+
+    .vote-item input {
+      margin-top: 4px;
+      accent-color: var(--a2);
+      transform: scale(1.15);
+    }
+
+    .vote-item .title {
+      font-size: 15px;
+      font-weight: 900;
+      margin-bottom: 4px;
+    }
+
+    .vote-item .sub {
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 10px;
+      margin-top: 14px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      position: relative;
+      overflow: hidden;
+      flex: 1;
+      min-width: 140px;
+      border: none;
+      border-radius: 999px;
+      padding: 13px 18px;
+      color: #fff;
+      font-size: 15px;
+      font-weight: 900;
+      letter-spacing: 0.5px;
+      cursor: pointer;
+      transition: 0.22s ease;
+    }
+
+    .btn:active {
+      transform: scale(0.97);
+    }
+
+    .btn-primary {
+      background: linear-gradient(45deg, var(--a1), var(--a2));
+      box-shadow: 0 14px 28px rgba(6,182,212,0.18), 0 0 20px rgba(139,92,246,0.12);
+    }
+
+    .btn-secondary {
+      background: rgba(255,255,255,0.10);
+      border: 1px solid rgba(255,255,255,0.12);
+    }
+
+    .btn::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: -30%;
+      width: 30%;
+      height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.35), transparent);
+      transform: skewX(-18deg);
+      opacity: 0;
+    }
+
+    .btn:hover::before {
+      opacity: 1;
+      animation: sweep 0.8s ease;
+    }
+
+    .result-box {
+      display: none;
+      margin-top: 12px;
+      padding: 14px;
+      border-radius: 16px;
+      font-size: 14px;
+      line-height: 1.8;
+      background: rgba(34,197,94,0.10);
+      border: 1px solid rgba(34,197,94,0.22);
+      color: #eafff1;
+    }
+
+    .question-block {
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+
+    .q-title {
+      font-size: 15px;
+      font-weight: 900;
+      color: var(--a4);
+      margin-bottom: 10px;
+      line-height: 1.7;
+    }
+
+    .option-line {
+      display: block;
+      font-size: 14px;
+      line-height: 1.8;
+      margin-bottom: 8px;
+    }
+
+    .option-line input {
+      margin-right: 8px;
+      accent-color: var(--a3);
+      transform: scale(1.08);
+    }
+
+    .text-input, .select-input {
+      width: 100%;
+      border: 1px solid rgba(255,255,255,0.12);
+      outline: none;
+      border-radius: 14px;
+      padding: 12px;
+      font-size: 14px;
+      background: rgba(255,255,255,0.95);
+      color: #111827;
+    }
+
+    textarea.text-input {
+      resize: none;
+      min-height: 98px;
+    }
+
+    .tap-ripple {
+      position: fixed;
+      border-radius: 50%;
+      pointer-events: none;
+      transform: scale(0);
+      animation: ripple 0.65s ease-out forwards;
+      background: radial-gradient(circle, rgba(255,255,255,0.35), rgba(255,255,255,0.1) 45%, transparent 70%);
+      z-index: 9999;
+      mix-blend-mode: screen;
+    }
+
+    @keyframes ripple {
+      to { transform: scale(1); opacity: 0; }
+    }
+
+    .summary {
+      display: none;
+      margin-top: 12px;
+      padding: 14px;
+      border-radius: 16px;
+      font-size: 14px;
+      line-height: 1.8;
+      background: rgba(255,209,102,0.10);
+      border: 1px solid rgba(255,209,102,0.18);
+    }
+
+    @media (min-width: 700px) {
+      .brands {
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+      }
+      .hero h1 {
+        font-size: 34px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="particleCanvas"></canvas>
+  <canvas id="waveCanvas"></canvas>
+  <div class="noise"></div>
+
+  <div class="container">
+    <div class="hero">
+      <h1>音乐播放软件喜爱程度调查问卷</h1>
+    </div>
+
+    <!-- 热门音乐软件展示 -->
+    <div class="section">
+      <div class="section-title"><span class="bar"></span>热门音乐软件展示</div>
+      <div class="brands">
+        <div class="brand"><img src="https://img.phb123.com/uploads/allimg/220819/810-220Q91625040-L.png" alt="QQ音乐"><div class="name">QQ音乐</div><div class="glow"></div></div>
+        <div class="brand"><img src="https://ts1.tc.mm.bing.net/th/id/R-C.a9bee2112c97511a7fedbd5041ce6997?rik=jowEv5EDBIt9wA&riu=http%3a%2f%2fconfig.compassedu.hk%2f1678330130950.jpeg&ehk=1zqpAHyf0rXf1pUPQSLBjgRmj0xcjL4eoKJCH0qZBfk%3d&risl=&pid=ImgRaw&r=0" alt="网易云音乐"><div class="name">网易云音乐</div><div class="glow"></div></div>
+        <div class="brand"><img src="https://ts3.tc.mm.bing.net/th/id/OIP-C.y0TJz-GvthvRNKrPeOZXmAAAAA?r=0&rs=1&pid=ImgDetMain&o=7&rm=3" alt="酷狗音乐"><div class="name">酷狗音乐</div><div class="glow"></div></div>
+        <div class="brand"><img src="https://ts1.tc.mm.bing.net/th/id/R-C.1f235b150d83f9f11f1f7db490ea3946?rik=obawa1LGQ%2fXXtA&riu=http%3a%2f%2fn.sinaimg.cn%2fsinakd20211105s%2f764%2fw383h381%2f20211105%2f9a42-de07f2345929b2ae4890d905d47167d5.jpg&ehk=%2fKtVjbmOxCbLhRaYq186ah0v%2beX6igLuXNPw%2bH98XZM%3d&risl=&pid=ImgRaw&r=0" alt="酷我音乐"><div class="name">酷我音乐</div><div class="glow"></div></div>
+        <div class="brand"><img src="https://picx1.zhimg.com/v2-94650f5413f95e83daa475efc5c77909_720w.jpg?source=172ae18b" alt="Apple Music"><div class="name">Apple Music</div><div class="glow"></div></div>
+      </div>
+    </div>
+
+    <!-- 新增：音视频展示区域（插在两个模块中间） -->
+    <div class="section">
+      <div class="section-title"><span class="bar"></span>音视频体验展示</div>
+       <!-- 视频区域 -->
+<div class="media-box">
+  <p class="media-desc">精彩视频演示</p>
+  <!-- B站iframe播放器 -->
+  <iframe src="https://player.bilibili.com/player.html?bvid=BV1uG4y1P7b1&page=1&autoplay=0&danmaku=0" 
+          width="100%" height="450" frameborder="0" allowfullscreen="true">
+  </iframe>
+</div>
+
+<!-- 音频区域保留不变 -->
+<div class="media-box">
+  <p class="media-desc">背景音乐试听</p>
+  <audio controls loop preload="auto" style="width: 100%;">
+    <source src="https://cdn.jsdelivr.net/gh/yinx0423-netizen/s@main/6.mp3" type="audio/mpeg">
+    你的浏览器不支持音频播放
+  
+</div>
+<!-- 投票互动 -->
+    <div class="section">
+      <div class="section-title"><span class="bar"></span>投票互动</div>
+      <div class="vote-card">
+        <div class="vote-item">
+          <input type="radio" name="vote" value="QQ音乐">
+          <div><div class="title">QQ音乐</div><div class="sub">曲库丰富，适合日常使用</div></div>
+        </div>
+        <div class="vote-item">
+          <input type="radio" name="vote" value="网易云音乐">
+          <div><div class="title">网易云音乐</div><div class="sub">社区氛围浓，推荐更个性化</div></div>
+        </div>
+        <div class="vote-item">
+          <input type="radio" name="vote" value="酷狗音乐">
+          <div><div class="title">酷狗音乐</div><div class="sub">功能全面，K歌与播放兼顾</div></div>
+        </div>
+        <div class="vote-item">
+          <input type="radio" name="vote" value="酷我音乐">
+          <div><div class="title">酷我音乐</div><div class="sub">简洁稳定，适合轻量使用</div></div>
+        </div>
+        <div class="vote-item">
+          <input type="radio" name="vote" value="Apple Music">
+          <div><div class="title">Apple Music</div><div class="sub">音质优秀，生态体验出色</div></div>
+        </div>
+
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="submitVote()">提交投票</button>
+          <button class="btn btn-secondary" onclick="resetVote()">取消选择</button>
+        </div>
+
+        <div class="result-box" id="voteResult"></div>
+      </div>
+    </div>
+
+    <!-- 调查问答 -->
+    <div class="section">
+      <div class="section-title"><span class="bar"></span>调查问答</div>
+
+      <div class="question-block">
+        <div class="q-title">1. 你选择音乐软件时最看重什么？</div>
+        <label class="option-line"><input type="radio" name="q1" value="曲库丰富">曲库丰富</label>
+        <label class="option-line"><input type="radio" name="q1" value="音质好">音质好</label>
+        <label class="option-line"><input type="radio" name="q1" value="界面美观">界面美观</label>
+        <label class="option-line"><input type="radio" name="q1" value="推荐精准">推荐精准</label>
+      </div>
+
+      <div class="question-block">
+        <div class="q-title">2. 你是否会同时使用多个平台？</div>
+        <label class="option-line"><input type="checkbox" name="q2" value="会，常常切换">会，常常切换</label>
+        <label class="option-line"><input type="checkbox" name="q2" value="会，因为版权原因">会，因为版权原因</label>
+        <label class="option-line"><input type="checkbox" name="q2" value="不会，只用一个">不会，只用一个</label>
+      </div>
+
+      <div class="question-block">
+        <div class="q-title">3. 你最喜欢的音乐软件是什么？为什么？</div>
+        <textarea class="text-input" id="q3" placeholder="请输入你的答案..."></textarea>
+      </div>
+
+      <div class="question-block">
+        <div class="q-title">4. 满意度评分（1-5分）</div>
+        <select class="select-input" id="q4">
+          <option value="">请选择</option>
+          <option value="1">1分</option>
+          <option value="2">2分</option>
+          <option value="3">3分</option>
+          <option value="4">4分</option>
+          <option value="5">5分</option>
+        </select>
+      </div>
+
+      <div class="question-block">
+        <div class="q-title">5. 你希望未来增加哪些功能？</div>
+        <textarea class="text-input" id="q5" placeholder="例如：更少广告、更强推荐、更高音质..."></textarea>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="submitSurvey()">提交问卷</button>
+        <button class="btn btn-secondary" onclick="resetSurvey()">清空问卷</button>
+      </div>
+
+      <div class="summary" id="surveySummary"></div>
+    </div>
+  </div>
+
+  <script>
+    // 投票功能（仅提示选择结果，无票数、无图表）
+    function submitVote() {
+      const selected = document.querySelector('input[name="vote"]:checked');
+      const result = document.getElementById("voteResult");
+      if (!selected) {
+        result.style.display = "block";
+        result.innerHTML = "请先选择一个音乐软件再提交。";
+        return;
+      }
+      const brand = selected.value;
+      result.style.display = "block";
+      result.innerHTML = `提交成功！你选择了：<strong>${brand}</strong>`;
+      result.scrollIntoView({ behavior: "smooth", block: "center" });
+      burst();
+    }
+
+    function resetVote() {
+      const checked = document.querySelector('input[name="vote"]:checked');
+      if (checked) checked.checked = false;
+      document.getElementById("voteResult").style.display = "none";
+      document.getElementById("voteResult").innerHTML = "";
+    }
+
+    // 问卷功能
+    function submitSurvey() {
+      const q1 = document.querySelector('input[name="q1"]:checked');
+      const q2 = [...document.querySelectorAll('input[name="q2"]:checked')].map(x => x.value).join("，");
+      const q3 = document.getElementById("q3").value.trim();
+      const q4 = document.getElementById("q4").value;
+      const q5 = document.getElementById("q5").value.trim();
+      const summary = document.getElementById("surveySummary");
+
+      summary.style.display = "block";
+      summary.innerHTML = `
+        <strong>问卷提交成功！</strong><br><br>
+        <strong>第1题：</strong>${q1 ? q1.value : "未选择"}<br>
+        <strong>第2题：</strong>${q2 || "未选择"}<br>
+        <strong>第3题：</strong>${q3 || "未填写"}<br>
+        <strong>第4题：</strong>${q4 ? q4 + " 分" : "未评分"}<br>
+        <strong>第5题：</strong>${q5 || "未填写"}<br><br>
+        感谢你的参与！
+      `;
+      summary.scrollIntoView({ behavior: "smooth", block: "center" });
+      burst();
+    }
+
+    function resetSurvey() {
+      document.querySelectorAll('input[type="radio"]').forEach(el => el.checked = false);
+      document.querySelectorAll('input[type="checkbox"]').forEach(el => el.checked = false);
+      document.getElementById("q3").value = "";
+      document.getElementById("q4").value = "";
+      document.getElementById("q5").value = "";
+      const summary = document.getElementById("surveySummary");
+      summary.style.display = "none";
+      summary.innerHTML = "";
+    }
+
+    // 波纹特效
+    function burst() {
+      for (let i = 0; i < 14; i++) {
+        createRipple(Math.random() * window.innerWidth, Math.random() * window.innerHeight);
+      }
+    }
+
+    function createRipple(x, y, size = 80) {
+      const el = document.createElement("div");
+      el.className = "tap-ripple";
+      el.style.left = (x - size / 2) + "px";
+      el.style.top = (y - size / 2) + "px";
+      el.style.width = size + "px";
+      el.style.height = size + "px";
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 700);
+    }
+
+    document.addEventListener("click", (e) => {
+      createRipple(e.clientX, e.clientY, 90);
+    }, { passive: true });
+
+    // 粒子动画
+    const pCanvas = document.getElementById("particleCanvas");
+    const pCtx = pCanvas.getContext("2d");
+    let particles = [];
+
+    function resizeCanvas() {
+      pCanvas.width = window.innerWidth * devicePixelRatio;
+      pCanvas.height = window.innerHeight * devicePixelRatio;
+      pCanvas.style.width = window.innerWidth + "px";
+      pCanvas.style.height = window.innerHeight + "px";
+      pCtx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+
+      const wCanvas = document.getElementById("waveCanvas");
+      const wCtx = wCanvas.getContext("2d");
+      wCanvas.width = window.innerWidth * devicePixelRatio;
+      wCanvas.height = window.innerHeight * devicePixelRatio;
+      wCanvas.style.width = window.innerWidth + "px";
+      wCanvas.style.height = window.innerHeight + "px";
+      wCtx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+    }
+
+    function initParticles() {
+      particles = [];
+      const count = Math.min(72, Math.floor(window.innerWidth / 10));
+      for (let i = 0; i < count; i++) {
+        particles.push({
+          x: Math.random() * window.innerWidth,
+          y: Math.random() * window.innerHeight,
+          vx: (Math.random() - 0.5) * 0.35,
+          vy: (Math.random() - 0.5) * 0.35,
+          r: 1.2 + Math.random() * 2.6,
+          a: 0.2 + Math.random() * 0.6
+        });
+      }
+    }
+
+    function drawParticles() {
+      pCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+      particles.forEach(p => {
+        p.x += p.vx;
+        p.y += p.vy;
+        if (p.x < -20) p.x = window.innerWidth + 20;
+        if (p.x > window.innerWidth + 20) p.x = -20;
+        if (p.y < -20) p.y = window.innerHeight + 20;
+        if (p.y > window.innerHeight + 20) p.y = -20;
+
+        pCtx.beginPath();
+        pCtx.fillStyle = `rgba(255,255,255,${p.a})`;
+        pCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        pCtx.fill();
+      });
+
+      for (let i = 0; i < particles.length; i++) {
+        for (let j = i + 1; j < particles.length; j++) {
+          const dx = particles[i].x - particles[j].x;
+          const dy = particles[i].y - particles[j].y;
+          const dist = Math.sqrt(dx * dx + dy * dy);
+          if (dist < 120) {
+            pCtx.strokeStyle = `rgba(6,182,212,${(1 - dist / 120) * 0.18})`;
+            pCtx.lineWidth = 1;
+            pCtx.beginPath();
+            pCtx.moveTo(particles[i].x, particles[i].y);
+            pCtx.lineTo(particles[j].x, particles[j].y);
+            pCtx.stroke();
+          }
+        }
+      }
+      requestAnimationFrame(drawParticles);
+    }
+
+    // 波形动画
+    const wCanvas = document.getElementById("waveCanvas");
+    const wCtx = wCanvas.getContext("2d");
+    let tick = 0;
+
+    function drawWave() {
+      wCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+      const midY = window.innerHeight * 0.77;
+      const bars = 38;
+      const gap = 8;
+      const barW = Math.max(4, (window.innerWidth - bars * gap) / bars);
+
+      for (let i = 0; i < bars; i++) {
+        const x = i * (barW + gap) + 12;
+        const wave = Math.sin(tick * 0.08 + i * 0.55) * 0.5 + 0.5;
+        const h = 18 + wave * 92 + Math.random() * 6;
+        const grad = wCtx.createLinearGradient(0, midY - h, 0, midY);
+        grad.addColorStop(0, "rgba(139,92,246,0.90)");
+        grad.addColorStop(0.5, "rgba(6,182,212,0.85)");
+        grad.addColorStop(1, "rgba(255,77,109,0.65)");
+
+        wCtx.fillStyle = grad;
+        wCtx.shadowBlur = 18;
+        wCtx.shadowColor = "rgba(6,182,212,0.35)";
+        roundRect(wCtx, x, midY - h, barW, h, 999);
+        wCtx.fill();
+      }
+
+      tick += 1;
+      requestAnimationFrame(drawWave);
+    }
+
+    function roundRect(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+
+    window.addEventListener("resize", () => {
+      resizeCanvas();
+      initParticles();
+    });
+
+    resizeCanvas();
+    initParticles();
+    drawParticles();
+    drawWave();
+  </script>
+</body>
+</html>
+<div style="text-align:center;padding:30px 10px;font-size:15px;background:transparent;color:#c5cde2;position:relative;z-index:2;">
+  <span style="background:linear-gradient(90deg,#8b5cf6,#06b6d4);-webkit-background-clip:text;color:transparent;">网新8班 印鑫、袁宝</span> 问卷设计与制作
+</div>
