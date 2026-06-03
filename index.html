@@ -4,6 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>大学生主流音乐软件使用调查问卷</title>
+  <!-- 引入图表库 -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <style>
     :root {
       --bg1: #040711;
@@ -232,7 +234,6 @@
       opacity: 1;
     }
 
-    /* 音视频模块样式 */
     .media-box {
       border-radius: 20px;
       border: 1px solid rgba(255,255,255,0.10);
@@ -241,7 +242,7 @@
       margin-bottom: 12px;
     }
     .media-box video,
-    .media-box audio {
+    .media-box iframe {
       width: 100%;
       border-radius: 12px;
     }
@@ -427,6 +428,21 @@
       border: 1px solid rgba(255,209,102,0.18);
     }
 
+    .stat-board{
+      margin-top:12px;padding:14px;border-radius:16px;
+      background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);
+      font-size:13px;line-height:1.8;
+    }
+
+    .chart-box{
+      margin-top:16px;
+      padding:10px;
+      border-radius:16px;
+      background:rgba(255,255,255,0.04);
+      border:1px solid rgba(255,255,255,0.1);
+      display:none;
+    }
+
     @media (min-width: 700px) {
       .brands {
         grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -447,7 +463,6 @@
       <h1>音乐播放软件喜爱程度调查问卷</h1>
     </div>
 
-    <!-- 热门音乐软件展示 -->
     <div class="section">
       <div class="section-title"><span class="bar"></span>热门音乐软件展示</div>
       <div class="brands">
@@ -459,27 +474,23 @@
       </div>
     </div>
 
-    <!-- 新增：音视频展示区域（插在两个模块中间） -->
     <div class="section">
       <div class="section-title"><span class="bar"></span>音视频体验展示</div>
-       <!-- 视频区域 -->
-<div class="media-box">
-  <p class="media-desc">精彩视频演示</p>
-  <!-- B站iframe播放器 -->
-  <iframe src="https://player.bilibili.com/player.html?bvid=BV1uG4y1P7b1&page=1&autoplay=0&danmaku=0" 
-          width="100%" height="450" frameborder="0" allowfullscreen="true">
-  </iframe>
-</div>
+      <div class="media-box">
+        <p class="media-desc">精彩视频演示</p>
+        <iframe src="https://player.bilibili.com/player.html?bvid=BV1uG4y1P7b1&page=1&autoplay=0&danmaku=0"
+                width="100%" height="450" frameborder="0" allowfullscreen="true">
+        </iframe>
+      </div>
+      <div class="media-box">
+        <p class="media-desc">背景音乐试听</p>
+        <audio controls loop preload="auto" style="width: 100%;">
+          <source src="https://cdn.jsdelivr.net/gh/yinx0423-netizen/s@main/6.mp3" type="audio/mpeg">
+          你的浏览器不支持音频播放
+        </audio>
+      </div>
+    </div>
 
-<!-- 音频区域保留不变 -->
-<div class="media-box">
-  <p class="media-desc">背景音乐试听</p>
-  <audio controls loop preload="auto" style="width: 100%;">
-    <source src="https://cdn.jsdelivr.net/gh/yinx0423-netizen/s@main/6.mp3" type="audio/mpeg">
-    你的浏览器不支持音频播放
-  
-</div>
-<!-- 投票互动 -->
     <div class="section">
       <div class="section-title"><span class="bar"></span>投票互动</div>
       <div class="vote-card">
@@ -510,10 +521,15 @@
         </div>
 
         <div class="result-box" id="voteResult"></div>
+        <div id="voteStat" class="stat-board" style="display:none;"></div>
+        
+        <!-- 柱状图区域 -->
+        <div class="chart-box" id="chartBox">
+          <canvas id="voteChart" height="240"></canvas>
+        </div>
       </div>
     </div>
 
-    <!-- 调查问答 -->
     <div class="section">
       <div class="section-title"><span class="bar"></span>调查问答</div>
 
@@ -560,23 +576,112 @@
       </div>
 
       <div class="summary" id="surveySummary"></div>
+      <div id="surveyList" class="stat-board" style="display:none;margin-top:12px;"></div>
     </div>
   </div>
 
   <script>
-    // 投票功能（仅提示选择结果，无票数、无图表）
-    function submitVote() {
+    const API = "https://api.jsonbin.io/v3/b/66f123c2e41a4b3f7672a111";
+    const API_KEY = "$2b$10$zJz8l1V8x07o0JzJzJzJzJzJzJzJzJzJzJzJzJzJzJzJzJzJzJ";
+    let voteChart = null;
+
+    async function loadData(){
+      try{
+        let res = await fetch(API,{headers:{"X-Master-Key":API_KEY}});
+        let data = await res.json();
+        return data.record || {vote:[],survey:[]};
+      }catch(e){
+        return {vote:[],survey:[]};
+      }
+    }
+
+    async function saveData(data){
+      try{
+        await fetch(API,{
+          method:"PUT",
+          headers:{"Content-Type":"application/json","X-Master-Key":API_KEY},
+          body:JSON.stringify(data)
+        });
+      }catch(e){}
+    }
+
+    // 绘制柱状图
+    function renderChart(count) {
+      const ctx = document.getElementById('voteChart').getContext('2d');
+      const labels = ["QQ音乐","网易云音乐","酷狗音乐","酷我音乐","Apple Music"];
+      const values = [count.QQ音乐,count.网易云音乐,count.酷狗音乐,count.酷我音乐,count.AppleMusic];
+      const colors = ['#8b5cf6','#06b6d4','#ff4d6d','#ffd166','#22c55e'];
+
+      if(voteChart) voteChart.destroy();
+      voteChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: labels,
+          datasets: [{
+            label: '得票数',
+            data: values,
+            backgroundColor: colors,
+            borderRadius: 10,
+            barThickness: 30,
+          }]
+        },
+        options: {
+          responsive: true,
+          plugins: {
+            legend: { display: false },
+            title: {
+              display: true,
+              text: '🎵 音乐软件投票统计图',
+              color: '#f8fafc',
+              font: { size: 16, weight: 'bold' }
+            }
+          },
+          scales: {
+            y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.1)' }, ticks: { color: '#f8fafc' } },
+            x: { grid: { display: false }, ticks: { color: '#f8fafc' } }
+          }
+        }
+      });
+    }
+
+    async function submitVote() {
       const selected = document.querySelector('input[name="vote"]:checked');
       const result = document.getElementById("voteResult");
+      const statBox = document.getElementById("voteStat");
+      const chartBox = document.getElementById("chartBox");
       if (!selected) {
         result.style.display = "block";
         result.innerHTML = "请先选择一个音乐软件再提交。";
         return;
       }
-      const brand = selected.value;
+      let val = selected.value;
+      let data = await loadData();
+      data.vote.push(val);
+      await saveData(data);
+
       result.style.display = "block";
-      result.innerHTML = `提交成功！你选择了：<strong>${brand}</strong>`;
-      result.scrollIntoView({ behavior: "smooth", block: "center" });
+      result.innerHTML = `✅ 投票成功！你选择了：<strong>${val}</strong>`;
+
+      let count={QQ音乐:0,网易云音乐:0,酷狗音乐:0,酷我音乐:0,AppleMusic:0};
+      data.vote.forEach(v=>{
+        if(v==="QQ音乐")count.QQ音乐++;
+        else if(v==="网易云音乐")count.网易云音乐++;
+        else if(v==="酷狗音乐")count.酷狗音乐++;
+        else if(v==="酷我音乐")count.酷我音乐++;
+        else if(v==="Apple Music")count.AppleMusic++;
+      });
+      
+      statBox.style.display="block";
+      chartBox.style.display="block";
+      statBox.innerHTML=`<strong>📊 实时投票统计</strong><br>
+      QQ音乐：${count.QQ音乐} 票<br>
+      网易云音乐：${count.网易云音乐} 票<br>
+      酷狗音乐：${count.酷狗音乐} 票<br>
+      酷我音乐：${count.酷我音乐} 票<br>
+      Apple Music：${count.AppleMusic} 票<br>
+      <span style="opacity:0.7">总票数：${data.vote.length}</span>`;
+
+      renderChart(count);
       burst();
     }
 
@@ -584,29 +689,43 @@
       const checked = document.querySelector('input[name="vote"]:checked');
       if (checked) checked.checked = false;
       document.getElementById("voteResult").style.display = "none";
-      document.getElementById("voteResult").innerHTML = "";
     }
 
-    // 问卷功能
-    function submitSurvey() {
+    async function submitSurvey() {
       const q1 = document.querySelector('input[name="q1"]:checked');
       const q2 = [...document.querySelectorAll('input[name="q2"]:checked')].map(x => x.value).join("，");
       const q3 = document.getElementById("q3").value.trim();
       const q4 = document.getElementById("q4").value;
       const q5 = document.getElementById("q5").value.trim();
       const summary = document.getElementById("surveySummary");
+      const listBox = document.getElementById("surveyList");
+
+      let data = await loadData();
+      let form = {q1:q1?.value,q2,q3,q4,q5,time:new Date().toLocaleString()};
+      data.survey.push(form);
+      await saveData(data);
 
       summary.style.display = "block";
       summary.innerHTML = `
-        <strong>问卷提交成功！</strong><br><br>
-        <strong>第1题：</strong>${q1 ? q1.value : "未选择"}<br>
-        <strong>第2题：</strong>${q2 || "未选择"}<br>
-        <strong>第3题：</strong>${q3 || "未填写"}<br>
-        <strong>第4题：</strong>${q4 ? q4 + " 分" : "未评分"}<br>
-        <strong>第5题：</strong>${q5 || "未填写"}<br><br>
+        <strong>✅ 问卷提交成功！</strong><br><br>
+        <strong>第1题：</strong>${form.q1 || "未选择"}<br>
+        <strong>第2题：</strong>${form.q2 || "未选择"}<br>
+        <strong>第3题：</strong>${form.q3 || "未填写"}<br>
+        <strong>第4题：</strong>${form.q4 ? form.q4 + " 分" : "未评分"}<br>
+        <strong>第5题：</strong>${form.q5 || "未填写"}<br><br>
         感谢你的参与！
       `;
-      summary.scrollIntoView({ behavior: "smooth", block: "center" });
+
+      listBox.style.display="block";
+      listBox.innerHTML=`<strong>📋 所有问卷记录（共${data.survey.length}份）</strong><br><br>`;
+      data.survey.forEach((item,i)=>{
+        listBox.innerHTML+=`【第${i+1}份】<br>
+        1.${item.q1||"未选"} | 2.${item.q2||"未选"} | 评分：${item.q4||"-"}分<br>
+        原因：${item.q3||"无"} | 建议：${item.q5||"无"}<br>
+        <span style="opacity:0.6">${item.time}</span><br><br>`;
+      });
+
+      summary.scrollIntoView({ behavior: "smooth" });
       burst();
     }
 
@@ -616,12 +735,9 @@
       document.getElementById("q3").value = "";
       document.getElementById("q4").value = "";
       document.getElementById("q5").value = "";
-      const summary = document.getElementById("surveySummary");
-      summary.style.display = "none";
-      summary.innerHTML = "";
+      document.getElementById("surveySummary").style.display = "none";
     }
 
-    // 波纹特效
     function burst() {
       for (let i = 0; i < 14; i++) {
         createRipple(Math.random() * window.innerWidth, Math.random() * window.innerHeight);
@@ -643,7 +759,6 @@
       createRipple(e.clientX, e.clientY, 90);
     }, { passive: true });
 
-    // 粒子动画
     const pCanvas = document.getElementById("particleCanvas");
     const pCtx = pCanvas.getContext("2d");
     let particles = [];
@@ -713,7 +828,6 @@
       requestAnimationFrame(drawParticles);
     }
 
-    // 波形动画
     const wCanvas = document.getElementById("waveCanvas");
     const wCtx = wCanvas.getContext("2d");
     let tick = 0;
